@@ -217,9 +217,15 @@ pub fn open_settings(app: AppHandle, section: Option<String>) -> Result<(), Stri
     None => "/?window=settings".to_string(),
   };
 
+  let window_scale = app
+    .get_webview_window("main")
+    .and_then(|w| w.scale_factor().ok())
+    .unwrap_or(1.0);
+  let dpi_comp = crate::app::dpi_size_compensation(window_scale);
+
   WebviewWindowBuilder::new(&app, "settings", WebviewUrl::App(url.into()))
     .title("GP OpenUI Settings")
-    .inner_size(700.0, 560.0)
+    .inner_size((700.0 * dpi_comp).round(), (560.0 * dpi_comp).round())
     .center()
     .resizable(false)
     .build()

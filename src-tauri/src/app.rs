@@ -54,6 +54,28 @@ impl TrayStatus {
   }
 }
 
+/// On X11/XWayland HiDPI sessions (e.g. COSMIC/KDE at 200% scale with GDK_SCALE=1),
+/// GTK reports `scale_factor() == 1.0` while `gtk-xft-dpi` is 192 DPI (196608),
+/// causing WebKitGTK to render content at 2x inside a 1x-sized window.
+/// Returns the extra multiplier needed for logical window dimensions (1.0 when no
+/// compensation is needed, e.g. on 100% displays or native Wayland).
+pub(crate) fn dpi_size_compensation(window_scale_factor: f64) -> f64 {
+  #[cfg(target_os = "linux")]
+  {
+    use gtk::prelude::GtkSettingsExt;
+    if let Some(settings) = gtk::Settings::default() {
+      let xft_dpi = settings.gtk_xft_dpi();
+      if xft_dpi > 0 {
+        let dpi_scale = (xft_dpi as f64) / 98304.0; // 96 DPI * 1024
+        return (dpi_scale / window_scale_factor.max(1.0)).max(1.0);
+      }
+    }
+  }
+  #[cfg(not(target_os = "linux"))]
+  let _ = window_scale_factor;
+  1.0
+}
+
 #[cfg(desktop)]
 fn toggle_main_window<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> Result<(), String> {
   if let Some(window) = app.get_webview_window("main") {
@@ -305,6 +327,15 @@ impl App {
 
         if let Some(window) = app.get_webview_window("main") {
           let _ = window.set_skip_taskbar(true);
+          let dpi_comp = dpi_size_compensation(window.scale_factor().unwrap_or(1.0));
+          if dpi_comp > 1.01 {
+            let w = (360.0 * dpi_comp).round();
+            let h = (520.0 * dpi_comp).round();
+            let _ = window.set_min_size(Some(tauri::LogicalSize::new(w, h)));
+            let _ = window.set_size(tauri::LogicalSize::new(w, h));
+            let _ = window.center();
+            info!("Adjusted main window size for Xft DPI (x{:.2}): {}x{}", dpi_comp, w, h);
+          }
         }
 
         // Connect to gpservice in the background

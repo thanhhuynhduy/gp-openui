@@ -24,5 +24,8 @@ serde_json = "1.0"
 futures-util = "0.3"
 tokio-tungstenite = { version = "0.26", features = ["native-tls"] }
 
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = "0.18"
+
 [features]
 default = ["tauri/custom-protocol"]
