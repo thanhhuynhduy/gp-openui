@@ -1472,6 +1472,7 @@ dependencies = [
  "env_logger",
  "futures-util",
  "gpapi",
+ "gtk",
  "log",
  "serde",
  "serde_json",
